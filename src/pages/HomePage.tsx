@@ -1,24 +1,25 @@
 
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 
 import {
-  Plus,
   Wallet,
+  Plus,
+  ArrowRight,
   CalendarDays,
-  ArrowUpRight,
   ArrowDownLeft,
-  ChevronRight,
+  ArrowUpRight,
+  ChartPie,
 } from 'lucide-react';
 
 import {
-  Button,
   Card,
-  CardHeader,
+  Button,
   MoneyDisplay,
   ProgressBar,
-  EmptyState,
-  LoadingState,
   AppIcon,
+  LoadingState,
+  EmptyState,
   Alert,
 } from '../components';
 
@@ -33,6 +34,7 @@ import {
 import { getNetWorth } from '../services/networth';
 
 import {
+  getBudget,
   getBudgetSummary,
   getSafeToSpend,
 } from '../services/budgets';
@@ -63,17 +65,39 @@ export function HomePage({
 
   const month = currentMonth();
 
+  const tr = (az: string, en: string) =>
+    language === 'az' ? az : en;
+
+  const [payments, setPayments] = useState<
+    Awaited<ReturnType<typeof getUpcomingPayments>>
+  >([]);
+
+  const [paymentsLoading, setPaymentsLoading] =
+    useState(true);
+
+  const [paymentsError, setPaymentsError] =
+    useState('');
+
   const data = useLiveQuery(
     async () => {
-      const [
-        netWorth,
-        budget,
-        safeToSpend,
-      ] = await Promise.all([
-        getNetWorth(),
-        getBudgetSummary(month),
-        getSafeToSpend(month),
-      ]);
+      const netWorth = await getNetWorth();
+
+      const existingBudget =
+        await getBudget(month);
+
+      if (!existingBudget) {
+        return {
+          netWorth,
+          budget: null,
+          safeToSpend: null,
+        };
+      }
+
+      const [budget, safeToSpend] =
+        await Promise.all([
+          getBudgetSummary(month),
+          getSafeToSpend(month),
+        ]);
 
       return {
         netWorth,
@@ -84,12 +108,41 @@ export function HomePage({
     [month],
   );
 
-  const payments = useLiveQuery(
-    () => getUpcomingPayments(3),
-    [],
-  );
+  useEffect(() => {
+    let cancelled = false;
 
-  if (!data || !payments) {
+    async function loadPayments() {
+      try {
+        const result =
+          await getUpcomingPayments(3);
+
+        if (!cancelled) {
+          setPayments(result);
+          setPaymentsError('');
+        }
+      } catch (reason) {
+        if (!cancelled) {
+          setPaymentsError(
+            reason instanceof Error
+              ? reason.message
+              : 'Payment loading error',
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setPaymentsLoading(false);
+        }
+      }
+    }
+
+    void loadPayments();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [data]);
+
+  if (!data) {
     return <LoadingState />;
   }
 
@@ -102,16 +155,18 @@ export function HomePage({
   return (
     <>
       <header className="mf-home-header">
-        <div>
-          <h1>MyFinance</h1>
+        <div className="mf-row">
+          <div className="mf-home-logo">
+            <Wallet size={24} />
+          </div>
 
-          <p>
-            {formatMonthYear(month, language)}
-          </p>
-        </div>
+          <div className="mf-grow">
+            <h1>MyFinance</h1>
 
-        <div className="mf-home-logo">
-          <Wallet size={24} />
+            <p className="mf-muted-label">
+              {formatMonthYear(month, language)}
+            </p>
+          </div>
         </div>
       </header>
 
@@ -130,8 +185,10 @@ export function HomePage({
           />
 
           <div className="mf-net-worth-breakdown">
-            <div>
-              <span>{t('accountAssets')}</span>
+            <div className="mf-row-between">
+              <span>
+                {t('accountAssets')}
+              </span>
 
               <MoneyDisplay
                 amount={netWorth.totalAccountAssets}
@@ -139,8 +196,10 @@ export function HomePage({
               />
             </div>
 
-            <div>
-              <span>{t('receivables')}</span>
+            <div className="mf-row-between">
+              <span>
+                {t('receivables')}
+              </span>
 
               <MoneyDisplay
                 amount={netWorth.totalReceivables}
@@ -148,8 +207,10 @@ export function HomePage({
               />
             </div>
 
-            <div>
-              <span>{t('liabilities')}</span>
+            <div className="mf-row-between">
+              <span>
+                {t('liabilities')}
+              </span>
 
               <MoneyDisplay
                 amount={netWorth.totalLiabilities}
@@ -157,50 +218,65 @@ export function HomePage({
               />
             </div>
           </div>
+
+          <Button
+            fullWidth
+            variant="secondary"
+            onClick={() => {
+              onNavigate('accounts');
+            }}
+          >
+            {t('accounts')}
+            <ArrowRight size={17} />
+          </Button>
         </div>
       </Card>
 
-      <Card>
-        <CardHeader
-          title={t('safeToSpend')}
-          action={
-            <AppIcon
-              name="coffee"
-              color="#478565"
-              boxed
-            />
-          }
-        />
-
-        {budget ? (
+      {budget && safeToSpend ? (
+        <Card variant="soft">
           <div className="mf-stack">
+            <span className="mf-hero-label">
+              {t('safeToSpend')}
+            </span>
+
             <MoneyDisplay
               amount={safeToSpend.remaining}
               size="hero"
               tone={
-                safeToSpend.overspent
+                safeToSpend.remaining < 0
                   ? 'negative'
                   : 'positive'
               }
             />
 
+            <p className="mf-muted-label">
+              {tr(
+                'Əyləncə büdcəsindən xərcləyə biləcəyin məbləğ',
+                'Amount available from your entertainment budget',
+              )}
+            </p>
+
             <ProgressBar
               value={safeToSpend.spent}
               max={safeToSpend.allocated}
-              label={t('spent')}
+              color={
+                safeToSpend.overspent
+                  ? '#B65C5C'
+                  : '#478565'
+              }
             />
 
             <div className="mf-safe-details">
-              <div>
+              <div className="mf-row-between">
                 <span>{t('dailyLimit')}</span>
 
                 <MoneyDisplay
                   amount={safeToSpend.dailyLimit}
-                  size="large"
+                  tone="positive"
                 />
               </div>
 
-              <div>
+              <div className="mf-row-between">
                 <span>{t('remainingDays')}</span>
 
                 <strong>
@@ -211,134 +287,206 @@ export function HomePage({
 
             {safeToSpend.overspent && (
               <Alert type="warning">
-                {t('overspent')}
+                {tr(
+                  'Əyləncə büdcəsinin limitini keçmisən.',
+                  'You have exceeded your entertainment budget.',
+                )}
               </Alert>
             )}
           </div>
-        ) : (
-          <EmptyState
-            title={t('noBudget')}
-            actionLabel={t('createBudget')}
-            onAction={() => onNavigate('budget')}
-          />
-        )}
-      </Card>
+        </Card>
+      ) : (
+        <Card variant="soft">
+          <div className="mf-stack">
+            <span className="mf-hero-label">
+              {t('safeToSpend')}
+            </span>
+
+            <MoneyDisplay
+              amount={0}
+              size="hero"
+            />
+
+            <p className="mf-muted-label">
+              {tr(
+                'Gündəlik xərcləmə limitini görmək üçün aylıq büdcəni yarat.',
+                'Create your monthly budget to see your daily spending limit.',
+              )}
+            </p>
+
+            <Button
+              fullWidth
+              onClick={() => {
+                onNavigate('budget');
+              }}
+            >
+              {t('createBudget')}
+            </Button>
+          </div>
+        </Card>
+      )}
 
       <Card>
-        <CardHeader
-          title={t('monthlyBudget')}
-          action={
+        <div className="mf-stack">
+          <div className="mf-row-between">
+            <h2 className="mf-section-title">
+              {t('monthlyBudget')}
+            </h2>
+
             <Button
               variant="ghost"
               size="small"
-              onClick={() => onNavigate('budget')}
+              onClick={() => {
+                onNavigate('budget');
+              }}
             >
-              {t('details')}
-              <ChevronRight size={16} />
+              {t('viewAll')}
+              <ArrowRight size={16} />
             </Button>
-          }
-        />
+          </div>
 
-        {budget ? (
-          <div className="mf-home-budget-list">
-            {budget.categories.map(item => (
-              <div
-                key={item.category.id}
-                className="mf-home-budget-item"
-              >
-                <div className="mf-row">
-                  <AppIcon
-                    name={item.category.icon}
-                    color={item.category.color}
-                    boxed
-                  />
+          {!budget ? (
+            <EmptyState
+              icon={<ChartPie size={28} />}
+              title={t('noBudget')}
+              description={tr(
+                'Bu ay üçün hələ büdcə yaradılmayıb.',
+                'No budget has been created for this month.',
+              )}
+              actionLabel={t('createBudget')}
+              onAction={() => {
+                onNavigate('budget');
+              }}
+            />
+          ) : (
+            <>
+              <div className="mf-row-between">
+                <span>
+                  {t('expectedIncome')}
+                </span>
 
-                  <div className="mf-grow">
-                    <strong>
-                      {getCategoryName(
-                        item.category,
-                        language,
-                      )}
-                    </strong>
+                <MoneyDisplay
+                  amount={budget.expectedIncome}
+                />
+              </div>
 
-                    <p className="mf-muted-label">
-                      {formatPercentage(
-                        item.percentage,
-                      )}
-                    </p>
-                  </div>
+              <div className="mf-row-between">
+                <span>
+                  {t('actualIncome')}
+                </span>
 
-                  <div className="mf-align-right">
-                    <MoneyDisplay
-                      amount={item.remaining}
-                      tone={
+                <MoneyDisplay
+                  amount={budget.actualIncome}
+                  tone="positive"
+                />
+              </div>
+
+              <hr className="mf-divider" />
+
+              <div className="mf-home-budget-list">
+                {budget.categories.map(item => (
+                  <div
+                    key={item.category.id}
+                    className="mf-home-budget-item"
+                  >
+                    <div className="mf-row">
+                      <AppIcon
+                        name={item.category.icon}
+                        color={item.category.color}
+                        boxed
+                      />
+
+                      <div className="mf-grow">
+                        <strong>
+                          {getCategoryName(
+                            item.category,
+                            language,
+                          )}
+                        </strong>
+
+                        <p className="mf-muted-label">
+                          {formatPercentage(
+                            item.percentage,
+                          )}
+                        </p>
+                      </div>
+
+                      <div className="mf-align-right">
+                        <MoneyDisplay
+                          amount={item.remaining}
+                          tone="auto"
+                        />
+
+                        <p className="mf-muted-label">
+                          {t('remaining')}
+                        </p>
+                      </div>
+                    </div>
+
+                    <ProgressBar
+                      value={item.spent}
+                      max={item.allocated}
+                      color={
                         item.overspent
-                          ? 'negative'
-                          : 'default'
+                          ? '#B65C5C'
+                          : item.category.color
                       }
                     />
 
-                    <p className="mf-muted-label">
-                      {t('remaining')}
-                    </p>
+                    <div className="mf-row-between">
+                      <span className="mf-muted-label">
+                        {t('spent')}
+                      </span>
+
+                      <MoneyDisplay
+                        amount={item.spent}
+                        size="small"
+                      />
+                    </div>
+
+                    <div className="mf-row-between">
+                      <span className="mf-muted-label">
+                        {t('allocated')}
+                      </span>
+
+                      <MoneyDisplay
+                        amount={item.allocated}
+                        size="small"
+                      />
+                    </div>
                   </div>
-                </div>
-
-                <ProgressBar
-                  value={item.spent}
-                  max={item.allocated}
-                  color={item.category.color}
-                  label={getCategoryName(
-                    item.category,
-                    language,
-                  )}
-                />
-
-                <div className="mf-row-between">
-                  <span className="mf-muted-label">
-                    {t('spent')}:{' '}
-
-                    <MoneyDisplay
-                      amount={item.spent}
-                      size="small"
-                    />
-                  </span>
-
-                  <span className="mf-muted-label">
-                    {t('allocated')}:{' '}
-
-                    <MoneyDisplay
-                      amount={item.allocated}
-                      size="small"
-                    />
-                  </span>
-                </div>
+                ))}
               </div>
-            ))}
 
-            {budget.overAllocated && (
-              <Alert type="error">
-                {t('overAllocated')}
-              </Alert>
-            )}
+              {budget.overAllocated && (
+                <Alert type="warning">
+                  {tr(
+                    'Büdcə bölgüsü mövcud məbləği keçir.',
+                    'Budget allocations exceed the available amount.',
+                  )}
+                </Alert>
+              )}
 
-            {budget.underAllocated && (
-              <Alert type="warning">
-                {t('underAllocated')}
-              </Alert>
-            )}
-          </div>
-        ) : (
-          <EmptyState
-            title={t('noBudget')}
-          />
-        )}
+              {budget.underAllocated && (
+                <Alert type="info">
+                  {tr(
+                    'Büdcədə bölüşdürülməmiş məbləğ var.',
+                    'There is an unallocated amount in your budget.',
+                  )}
+                </Alert>
+              )}
+            </>
+          )}
+        </div>
       </Card>
 
       <Card>
-        <CardHeader
-          title={t('upcomingPayments')}
-          action={
+        <div className="mf-stack">
+          <div className="mf-row-between">
+            <h2 className="mf-section-title">
+              {t('upcomingPayments')}
+            </h2>
+
             <Button
               variant="ghost"
               size="small"
@@ -346,35 +494,33 @@ export function HomePage({
                 onNavigate('paymentCalendar');
               }}
             >
-              <CalendarDays size={18} />
+              {t('viewAll')}
+              <ArrowRight size={16} />
             </Button>
-          }
-        />
+          </div>
 
-        {payments.length === 0 ? (
-          <EmptyState
-            title={t('noPayments')}
-            icon={<CalendarDays size={28} />}
-          />
-        ) : (
-          <div className="mf-stack">
-            {payments.map(payment => (
+          {paymentsLoading ? (
+            <LoadingState />
+          ) : paymentsError ? (
+            <Alert type="error">
+              {paymentsError}
+            </Alert>
+          ) : payments.length === 0 ? (
+            <EmptyState
+              icon={<CalendarDays size={26} />}
+              title={t('noPayments')}
+            />
+          ) : (
+            payments.map(payment => (
               <div
                 key={payment.id}
                 className="mf-payment-row"
               >
-                <span
-                  className={[
-                    'mf-payment-icon',
-                    payment.direction === 'incoming'
-                      ? 'mf-payment-icon--incoming'
-                      : 'mf-payment-icon--outgoing',
-                  ].join(' ')}
-                >
+                <div className="mf-payment-icon">
                   {payment.direction === 'incoming'
                     ? <ArrowDownLeft size={20} />
                     : <ArrowUpRight size={20} />}
-                </span>
+                </div>
 
                 <div className="mf-grow">
                   <strong>{payment.title}</strong>
@@ -393,24 +539,14 @@ export function HomePage({
                   }
                 />
               </div>
-            ))}
-
-            <Button
-              variant="secondary"
-              fullWidth
-              onClick={() => {
-                onNavigate('paymentCalendar');
-              }}
-            >
-              {t('viewAll')}
-            </Button>
-          </div>
-        )}
+            ))
+          )}
+        </div>
       </Card>
 
       <Button
-        size="large"
         fullWidth
+        size="large"
         icon={<Plus size={22} />}
         onClick={onNewTransaction}
       >

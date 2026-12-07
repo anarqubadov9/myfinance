@@ -1,4 +1,3 @@
-
 import { db } from '../db/database';
 
 import type {
@@ -583,6 +582,27 @@ export async function getBudgetSummary(
         underAllocated: unallocated > 0,
         categories,
       };
+    },
+  );
+}
+
+export async function getOptionalBudgetSummary(
+  month: string = currentMonth(),
+): Promise<BudgetSummary | null> {
+  return db.transaction(
+    'r',
+    [
+      db.budgets,
+      db.budgetAllocations,
+      db.categories,
+      db.transactions,
+    ],
+    async () => {
+      const budget = await getBudget(month);
+
+      return budget
+        ? await getBudgetSummary(month)
+        : null;
     },
   );
 }

@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 
@@ -34,7 +33,7 @@ import {
 } from '../i18n';
 
 import {
-  getBudgetSummary,
+  getOptionalBudgetSummary,
   createMonthlyBudget,
   updateExpectedIncome,
   setCategoryBudgetAmount,
@@ -79,7 +78,7 @@ export function BudgetPage() {
 
   const data = useLiveQuery(
     async () => ({
-      summary: await getBudgetSummary(month),
+      summary: await getOptionalBudgetSummary(month),
     }),
     [month],
   );
