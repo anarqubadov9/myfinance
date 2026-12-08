@@ -1,27 +1,50 @@
-
 :root {
-  --background: #F7F8F5;
+  --background: #F5F7FA;
   --surface: #FFFFFF;
+  --surface-secondary: #F1F5F9;
 
-  --primary: #315C4C;
-  --primary-light: #E5EFE7;
+  --primary: #1D4ED8;
+  --primary-hover: #1E40AF;
+  --primary-light: #DBEAFE;
 
-  --positive: #478565;
-  --negative: #B65C5C;
-  --warning: #C5A263;
+  --navy: #172554;
+  --navy-light: #EFF6FF;
 
-  --text-primary: #293832;
-  --text-secondary: #64736C;
+  --positive: #15803D;
+  --positive-light: #ECFDF3;
 
-  --border: #E2E8E3;
+  --negative: #DC2626;
+  --negative-light: #FEE2E2;
+
+  --warning: #B45309;
+  --warning-light: #FFFBEB;
+
+  --info: #0284C7;
+  --info-light: #E0F2FE;
+
+  --category-necessities: #3B82F6;
+  --category-entertainment: #F59E0B;
+  --category-investment: #8B5CF6;
+  --category-savings: #16A34A;
+  --category-income: #059669;
+  --category-other-income: #0891B2;
+
+  --text-primary: #1E293B;
+  --text-secondary: #64748B;
+  --text-muted: #94A3B8;
+  --text-on-primary: #FFFFFF;
+
+  --border: #E2E8F0;
+  --border-strong: #CBD5E1;
 
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
   --radius-xl: 24px;
 
-  --shadow-sm: 0 2px 8px rgba(41, 56, 50, 0.04);
-  --shadow-md: 0 4px 20px rgba(41, 56, 50, 0.08);
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 20px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 8px 32px rgba(15, 23, 42, 0.12);
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -211,6 +234,18 @@ hr {
 
 .text-secondary {
   color: var(--text-secondary) !important;
+}
+
+.text-primary {
+  color: var(--text-primary) !important;
+}
+
+.text-muted {
+  color: var(--text-muted) !important;
+}
+
+.text-info {
+  color: var(--info) !important;
 }
 
 .money {

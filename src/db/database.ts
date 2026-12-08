@@ -1,4 +1,3 @@
-
 import Dexie, { type Table } from 'dexie';
 
 import type {
@@ -18,6 +17,41 @@ import type {
 
 export const APP_VERSION = '1.0.0';
 export const SCHEMA_VERSION = 1;
+
+const DATABASE_VERSION = 2;
+
+const CATEGORY_COLOR_MIGRATION = [
+  {
+    id: 'necessities',
+    oldColor: '#78988A',
+    newColor: '#3B82F6',
+  },
+  {
+    id: 'entertainment',
+    oldColor: '#C5A263',
+    newColor: '#F59E0B',
+  },
+  {
+    id: 'investment',
+    oldColor: '#7895B2',
+    newColor: '#8B5CF6',
+  },
+  {
+    id: 'savings',
+    oldColor: '#478565',
+    newColor: '#16A34A',
+  },
+  {
+    id: 'salary',
+    oldColor: '#478565',
+    newColor: '#059669',
+  },
+  {
+    id: 'other-income',
+    oldColor: '#78988A',
+    newColor: '#0891B2',
+  },
+] as const;
 
 export class MyFinanceDatabase extends Dexie {
   accounts!: Table<Account, string>;
@@ -73,6 +107,39 @@ export class MyFinanceDatabase extends Dexie {
       settings:
         'id',
     });
+
+    this.version(DATABASE_VERSION)
+      .stores({})
+      .upgrade(async transaction => {
+        const categories =
+          transaction.table<Category, string>(
+            'categories',
+          );
+
+        const now = new Date().toISOString();
+
+        for (const item of CATEGORY_COLOR_MIGRATION) {
+          const category = await categories.get(
+            item.id,
+          );
+
+          if (!category) {
+            continue;
+          }
+
+          if (
+            category.color.toUpperCase() !==
+            item.oldColor.toUpperCase()
+          ) {
+            continue;
+          }
+
+          await categories.update(category.id, {
+            color: item.newColor,
+            updatedAt: now,
+          });
+        }
+      });
   }
 }
 

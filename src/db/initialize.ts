@@ -1,4 +1,3 @@
-
 import { db } from './database';
 import type { Category, AppSettings } from './types';
 
@@ -9,13 +8,23 @@ export const DEFAULT_BUDGET_TEMPLATE = [
   { categoryId: 'savings', percentage: 15 },
 ] as const;
 
+export const DEFAULT_CATEGORY_COLORS = {
+  necessities: '#3B82F6',
+  entertainment: '#F59E0B',
+  investment: '#8B5CF6',
+  savings: '#16A34A',
+  salary: '#059669',
+  'other-income': '#0891B2',
+} as const;
+
 export async function initializeDatabase(): Promise<void> {
   await db.transaction(
     'rw',
     db.settings,
     db.categories,
     async () => {
-      const existingSettings = await db.settings.get('settings');
+      const existingSettings =
+        await db.settings.get('settings');
 
       if (existingSettings) {
         return;
@@ -38,7 +47,7 @@ export async function initializeDatabase(): Promise<void> {
           id: 'necessities',
           name: 'Ehtiyaclar',
           type: 'expense',
-          color: '#78988A',
+          color: DEFAULT_CATEGORY_COLORS.necessities,
           icon: 'house',
           sortOrder: 1,
           archived: false,
@@ -49,7 +58,7 @@ export async function initializeDatabase(): Promise<void> {
           id: 'entertainment',
           name: 'Əyləncə',
           type: 'expense',
-          color: '#C5A263',
+          color: DEFAULT_CATEGORY_COLORS.entertainment,
           icon: 'coffee',
           sortOrder: 2,
           archived: false,
@@ -60,7 +69,7 @@ export async function initializeDatabase(): Promise<void> {
           id: 'investment',
           name: 'İnvestisiya',
           type: 'investment',
-          color: '#7895B2',
+          color: DEFAULT_CATEGORY_COLORS.investment,
           icon: 'chart-no-axes-combined',
           sortOrder: 3,
           archived: false,
@@ -71,7 +80,7 @@ export async function initializeDatabase(): Promise<void> {
           id: 'savings',
           name: 'Yığım',
           type: 'savings',
-          color: '#478565',
+          color: DEFAULT_CATEGORY_COLORS.savings,
           icon: 'piggy-bank',
           sortOrder: 4,
           archived: false,
@@ -82,7 +91,7 @@ export async function initializeDatabase(): Promise<void> {
           id: 'salary',
           name: 'Maaş',
           type: 'income',
-          color: '#478565',
+          color: DEFAULT_CATEGORY_COLORS.salary,
           icon: 'wallet',
           sortOrder: 5,
           archived: false,
@@ -93,7 +102,7 @@ export async function initializeDatabase(): Promise<void> {
           id: 'other-income',
           name: 'Digər gəlirlər',
           type: 'income',
-          color: '#78988A',
+          color: DEFAULT_CATEGORY_COLORS['other-income'],
           icon: 'circle-plus',
           sortOrder: 6,
           archived: false,

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 
@@ -10,6 +9,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   ChartPie,
+  Settings,
 } from 'lucide-react';
 
 import {
@@ -21,6 +21,7 @@ import {
   LoadingState,
   EmptyState,
   Alert,
+  IconButton,
 } from '../components';
 
 import type { AppPage } from '../components';
@@ -152,8 +153,24 @@ export function HomePage({
     safeToSpend,
   } = data;
 
+  const safeCategory =
+    budget?.categories.find(
+      item =>
+        item.category.id ===
+        safeToSpend?.categoryId,
+    );
+
+  const safeCategoryName = safeCategory
+    ? getCategoryName(
+        safeCategory.category,
+        language,
+      )
+    : t('entertainment');
+
   return (
     <>
+      {/* HOME HEADER */}
+
       <header className="mf-home-header">
         <div className="mf-row">
           <div className="mf-home-logo">
@@ -168,7 +185,17 @@ export function HomePage({
             </p>
           </div>
         </div>
+
+        <IconButton
+          icon={<Settings size={22} />}
+          label={t('settings')}
+          onClick={() => {
+            onNavigate('settings');
+          }}
+        />
       </header>
+
+      {/* NET WORTH */}
 
       <Card
         variant="highlight"
@@ -182,6 +209,11 @@ export function HomePage({
           <MoneyDisplay
             amount={netWorth.netWorth}
             size="hero"
+            tone={
+              netWorth.netWorth < 0
+                ? 'negative'
+                : 'default'
+            }
           />
 
           <div className="mf-net-worth-breakdown">
@@ -204,6 +236,7 @@ export function HomePage({
               <MoneyDisplay
                 amount={netWorth.totalReceivables}
                 size="small"
+                tone="positive"
               />
             </div>
 
@@ -215,6 +248,7 @@ export function HomePage({
               <MoneyDisplay
                 amount={netWorth.totalLiabilities}
                 size="small"
+                tone="negative"
               />
             </div>
           </div>
@@ -232,12 +266,27 @@ export function HomePage({
         </div>
       </Card>
 
+      {/* SAFE TO SPEND */}
+
       {budget && safeToSpend ? (
-        <Card variant="soft">
+        <Card
+          variant="soft"
+          className="mf-safe-to-spend"
+          padding="large"
+        >
           <div className="mf-stack">
-            <span className="mf-hero-label">
-              {t('safeToSpend')}
-            </span>
+            <div
+              className="mf-row"
+              style={{
+                color: 'var(--positive)',
+              }}
+            >
+              <Wallet size={21} />
+
+              <span className="mf-hero-label">
+                {t('safeToSpend')}
+              </span>
+            </div>
 
             <MoneyDisplay
               amount={safeToSpend.remaining}
@@ -251,8 +300,8 @@ export function HomePage({
 
             <p className="mf-muted-label">
               {tr(
-                'Əyləncə büdcəsindən xərcləyə biləcəyin məbləğ',
-                'Amount available from your entertainment budget',
+                `${safeCategoryName} büdcəsindən xərcləyə biləcəyin məbləğ`,
+                `Amount available from your ${safeCategoryName} budget`,
               )}
             </p>
 
@@ -261,23 +310,28 @@ export function HomePage({
               max={safeToSpend.allocated}
               color={
                 safeToSpend.overspent
-                  ? '#B65C5C'
-                  : '#478565'
+                  ? 'var(--negative)'
+                  : 'var(--positive)'
               }
             />
 
             <div className="mf-safe-details">
-              <div className="mf-row-between">
-                <span>{t('dailyLimit')}</span>
+              <div>
+                <span>
+                  {t('dailyLimit')}
+                </span>
 
                 <MoneyDisplay
                   amount={safeToSpend.dailyLimit}
+                  size="large"
                   tone="positive"
                 />
               </div>
 
-              <div className="mf-row-between">
-                <span>{t('remainingDays')}</span>
+              <div>
+                <span>
+                  {t('remainingDays')}
+                </span>
 
                 <strong>
                   {safeToSpend.remainingDays}
@@ -288,23 +342,37 @@ export function HomePage({
             {safeToSpend.overspent && (
               <Alert type="warning">
                 {tr(
-                  'Əyləncə büdcəsinin limitini keçmisən.',
-                  'You have exceeded your entertainment budget.',
+                  `${safeCategoryName} büdcəsinin limitini keçmisən.`,
+                  `You have exceeded your ${safeCategoryName} budget.`,
                 )}
               </Alert>
             )}
           </div>
         </Card>
       ) : (
-        <Card variant="soft">
+        <Card
+          variant="soft"
+          className="mf-safe-to-spend"
+          padding="large"
+        >
           <div className="mf-stack">
-            <span className="mf-hero-label">
-              {t('safeToSpend')}
-            </span>
+            <div
+              className="mf-row"
+              style={{
+                color: 'var(--positive)',
+              }}
+            >
+              <Wallet size={21} />
+
+              <span className="mf-hero-label">
+                {t('safeToSpend')}
+              </span>
+            </div>
 
             <MoneyDisplay
               amount={0}
               size="hero"
+              tone="positive"
             />
 
             <p className="mf-muted-label">
@@ -325,6 +393,8 @@ export function HomePage({
           </div>
         </Card>
       )}
+
+      {/* MONTHLY BUDGET */}
 
       <Card>
         <div className="mf-stack">
@@ -360,14 +430,55 @@ export function HomePage({
             />
           ) : (
             <>
-              <div className="mf-row-between">
-                <span>
-                  {t('expectedIncome')}
-                </span>
+              <div className="mf-two-column">
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 7,
+                    padding: 14,
+                    minWidth: 0,
+                    background:
+                      'var(--navy-light)',
+                    borderRadius:
+                      'var(--radius-md)',
+                  }}
+                >
+                  <span className="mf-muted-label">
+                    {t('expectedIncome')}
+                  </span>
 
-                <MoneyDisplay
-                  amount={budget.expectedIncome}
-                />
+                  <MoneyDisplay
+                    amount={budget.expectedIncome}
+                    size="medium"
+                  />
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 7,
+                    padding: 14,
+                    minWidth: 0,
+                    background:
+                      budget.remainingBudget < 0
+                        ? 'var(--negative-light)'
+                        : 'var(--positive-light)',
+                    borderRadius:
+                      'var(--radius-md)',
+                  }}
+                >
+                  <span className="mf-muted-label">
+                    {t('remainingBudget')}
+                  </span>
+
+                  <MoneyDisplay
+                    amount={budget.remainingBudget}
+                    size="medium"
+                    tone="auto"
+                  />
+                </div>
               </div>
 
               <div className="mf-row-between">
@@ -428,7 +539,7 @@ export function HomePage({
                       max={item.allocated}
                       color={
                         item.overspent
-                          ? '#B65C5C'
+                          ? 'var(--negative)'
                           : item.category.color
                       }
                     />
@@ -480,6 +591,8 @@ export function HomePage({
         </div>
       </Card>
 
+      {/* UPCOMING PAYMENTS */}
+
       <Card>
         <div className="mf-stack">
           <div className="mf-row-between">
@@ -516,17 +629,34 @@ export function HomePage({
                 key={payment.id}
                 className="mf-payment-row"
               >
-                <div className="mf-payment-icon">
+                <div
+                  className={[
+                    'mf-payment-icon',
+                    payment.direction === 'incoming'
+                      ? 'mf-payment-icon--incoming'
+                      : 'mf-payment-icon--outgoing',
+                  ].join(' ')}
+                >
                   {payment.direction === 'incoming'
                     ? <ArrowDownLeft size={20} />
                     : <ArrowUpRight size={20} />}
                 </div>
 
                 <div className="mf-grow">
-                  <strong>{payment.title}</strong>
+                  <strong>
+                    {payment.title}
+                  </strong>
 
                   <p className="mf-muted-label">
                     {formatDate(payment.dueDate)}
+                    {' · '}
+                    {payment.sourceType ===
+                    'subscription'
+                      ? t('subscriptions')
+                      : tr(
+                          'Borc ödənişi',
+                          'Debt payment',
+                        )}
                   </p>
                 </div>
 
@@ -543,6 +673,8 @@ export function HomePage({
           )}
         </div>
       </Card>
+
+      {/* NEW TRANSACTION */}
 
       <Button
         fullWidth
